@@ -158,43 +158,68 @@ namespace DanzFlyout
             }
         }
 
+        
         public static void OpenSettings()
-{
-    System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-    {
-        try
         {
-            if (_settingsWindow == null || !_settingsWindow.IsLoaded)
-            {
-                _settingsWindow = new SettingsWindow();
+            var app = System.Windows.Application.Current;
 
-                _settingsWindow.Closed += (s, e) =>
+            if (app == null)
+                return;
+
+            app.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try
                 {
-                    _settingsWindow = null;
-                };
+                    System.Diagnostics.Debug.WriteLine(
+                        "[DanzFlyout Tray] OpenSettings requested.");
 
-                _settingsWindow.Show();
-            }
-            else
-            {
-                if (_settingsWindow.Visibility != Visibility.Visible)
-                    _settingsWindow.Show();
+                    if (_settingsWindow == null)
+                    {
+                        System.Diagnostics.Debug.WriteLine(
+                            "[DanzFlyout Tray] Creating SettingsWindow.");
 
-                if (_settingsWindow.WindowState == WindowState.Minimized)
-                    _settingsWindow.WindowState = WindowState.Normal;
-            }
+                        _settingsWindow = new SettingsWindow();
 
-            _settingsWindow.Activate();
-            _settingsWindow.Topmost = true;
-            _settingsWindow.Topmost = false;
-            _settingsWindow.Focus();
+                        _settingsWindow.Closed += (s, e) =>
+                        {
+                            System.Diagnostics.Debug.WriteLine(
+                                "[DanzFlyout Tray] SettingsWindow closed.");
+
+                            _settingsWindow = null;
+                        };
+                    }
+
+                    if (_settingsWindow.WindowState == WindowState.Minimized)
+                        _settingsWindow.WindowState = WindowState.Normal;
+
+                    if (!_settingsWindow.IsVisible)
+                    {
+                        System.Diagnostics.Debug.WriteLine(
+                            "[DanzFlyout Tray] Showing SettingsWindow.");
+
+                        _settingsWindow.Show();
+                    }
+
+                    _settingsWindow.Activate();
+                    _settingsWindow.Focus();
+
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[DanzFlyout Tray] SettingsWindow visible: {_settingsWindow.IsVisible}");
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[DanzFlyout Tray] SettingsWindow ERROR: {ex}");
+
+                    System.Windows.MessageBox.Show(
+                        ex.ToString(),
+                        "DanzFlyout - Settings Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                }
+            }));
         }
-        catch
-        {
-            // Prevent tray interaction errors from taking down the UI.
-        }
-    }));
-}
+
 
         public static void Shutdown()
         {
