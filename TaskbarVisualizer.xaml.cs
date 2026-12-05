@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -13,6 +14,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
+using Rectangle = System.Drawing.Rectangle;
 using System.Windows.Threading;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
@@ -47,7 +49,6 @@ namespace DanzFlyout
         private long _uiHeartbeatTicks = 0;
         private int _uiPingPending = 0;
         private long _lastUiWarn = 0;
-        private long _lastZLog = 0;
         private const int ConnectTimeoutMs = 4000;
         private long _audioDebugDataCount = 0;
 
@@ -113,36 +114,30 @@ namespace DanzFlyout
         private bool _isPlaying = false;
         private bool _isVisible = false;
         private bool _isFullscreenBlocked = false;
-
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_NOACTIVATE = 0x08000000;
         private const int WS_EX_TOOLWINDOW = 0x00000080;
         [DllImport("user32.dll", SetLastError = true)]
-        private static extern IntPtr FindWindow(string lpClassName, string? lpWindowName);
-        [DllImport("user32.dll")]
         private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr FindWindowEx(
+            IntPtr hWndParent,
+            IntPtr hWndChildAfter,
+            string? lpszClass,
+            string? lpszWindow);
 
         [DllImport("user32.dll")]
         private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 
         // Windows 10 native SMTC / Volume flyout APIs.
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern IntPtr FindWindowEx(
-            IntPtr hwndParent,
-            IntPtr hwndChildAfter,
-            string lpszClass,
-            string lpszWindow);
 
         [DllImport("user32.dll", SetLastError = true)]
+        
         [return: MarshalAs(UnmanagedType.Bool)]
+        
         private static extern bool ShowWindowAsync(
             IntPtr windowHandle,
             int nCmdShow);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern uint GetWindowThreadProcessId(
-            IntPtr hWnd,
-            out int processId);
 
         [DllImport("user32.dll", EntryPoint = "SetWindowLong")]
         private static extern int SetWindowLong32(
@@ -155,7 +150,8 @@ namespace DanzFlyout
             IntPtr hWnd,
             int nIndex,
             int dwNewLong);
-
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool SetWindowPos(
@@ -166,6 +162,10 @@ namespace DanzFlyout
             int cx,
             int cy,
             uint uFlags);
+        [DllImport("user32.dll")]
+        private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        private const uint SWP_NOZORDER = 0x0004;
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
@@ -182,12 +182,6 @@ namespace DanzFlyout
 
         [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
         private static extern uint RealGetWindowClass(IntPtr hwnd, System.Text.StringBuilder pszType, uint cchType);
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
-
-        private const uint GW_HWNDPREV = 3;
-
         private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
         private const uint SWP_NOMOVE = 0x0002;
         private const uint SWP_NOSIZE = 0x0001;
@@ -215,7 +209,7 @@ namespace DanzFlyout
             SetWindowLong(hwnd, GWL_EXSTYLE, exStyle | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
 
             RebuildBars();
-            ApplySettingsLayout();
+            ApplySettingsLayout();       
         }
 
         public void RebuildBars()
@@ -348,56 +342,136 @@ namespace DanzFlyout
 
             ApplyCurrentTheme();
         }
-
+  
         public void ApplySettingsLayout()
-{
-    try
-    {
-        var screens = Screen.AllScreens;
-        int targetIndex = Math.Clamp(SettingsConfig.Current.VisualizerMonitorIndex, 0, screens.Length - 1);
-        var targetScreen = screens[targetIndex];
-
-        var source = PresentationSource.FromVisual(this);
-        double dpiX = source?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
-        double dpiY = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
-
-        double screenLeft = targetScreen.Bounds.Left / dpiX;
-        double screenWidth = targetScreen.Bounds.Width / dpiX;
-        double screenBottom = targetScreen.Bounds.Bottom / dpiY;
-        double taskbarHeight = (targetScreen.Bounds.Bottom - targetScreen.WorkingArea.Bottom) / dpiY;
-        if (taskbarHeight <= 0) taskbarHeight = 40;
-
-        bool isFluidWave = SettingsConfig.Current.VisualizerStyle == "FluidWave";
-
-        // Keep standard height identical across modes to prevent bottom clipping
-        double visualizerHeight = 40.0;
-        Height = visualizerHeight;
-
-        var visualizerContainer = FindName("VisualizerContainer") as Grid;
-        var fluidCanvas = FindName("FluidWaveCanvas") as Canvas;
-
-        if (visualizerContainer != null) visualizerContainer.Height = 26.0;
-        if (fluidCanvas != null) fluidCanvas.Height = 26.0;
-
-        double totalWidth = ActualWidth > 0 ? ActualWidth : 300;
-        double baseCenterLeft = screenLeft + (screenWidth - totalWidth) / 2.0;
-
-        // X Axis: Clean centering + user offset
-        Left = baseCenterLeft + SettingsConfig.Current.VisualizerOffset;
-
-        // Y Axis: Perfectly center the 40px window inside the taskbar height
-        Top = (screenBottom - taskbarHeight) + (taskbarHeight - visualizerHeight) / 2.0;
-
-        var titleCanvas = FindName("TitleCanvas") as Canvas;
-        if (titleCanvas != null)
         {
-            titleCanvas.Margin = new Thickness(0, 0, Math.Max(8, SettingsConfig.Current.VisualizerTitleSpacing), 0);
-        }
+            try
+            {
+                var screens = Screen.AllScreens;
 
-        ApplyCurrentTheme();
-    }
-    catch { }
-}
+                if (screens.Length == 0)
+                    return;
+
+                int targetIndex = Math.Clamp(
+                    SettingsConfig.Current.VisualizerMonitorIndex,
+                    0,
+                    screens.Length - 1);
+
+                var targetScreen = screens[targetIndex];
+
+                var anchor = VisualizerPositioning.Resolve(targetScreen);
+                var anchorBounds = anchor.Bounds;
+
+                IntPtr hwnd = new WindowInteropHelper(this).Handle;
+
+                if (hwnd == IntPtr.Zero)
+                    return;
+
+                const double visualizerHeight = 40.0;
+
+                Height = visualizerHeight;
+
+                var visualizerContainer =
+                    FindName("VisualizerContainer") as Grid;
+
+                var fluidCanvas =
+                    FindName("FluidWaveCanvas") as Canvas;
+
+                if (visualizerContainer != null)
+                    visualizerContainer.Height = 26.0;
+
+                if (fluidCanvas != null)
+                    fluidCanvas.Height = 26.0;
+
+                // Move onto the selected monitor first.
+                // Per-Monitor V2 handles the DPI transition.
+                if (!SetWindowPos(
+                    hwnd,
+                    IntPtr.Zero,
+                    anchorBounds.Left,
+                    anchorBounds.Top,
+                    0,
+                    0,
+                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE))
+                {
+                    return;
+                }
+
+                // Measure the actual window dimensions in physical pixels.
+                if (!GetWindowRect(hwnd, out RECT windowRect))
+                    return;
+
+                double windowWidth =
+                    windowRect.Right - windowRect.Left;
+
+                double windowHeight =
+                    windowRect.Bottom - windowRect.Top;
+
+                // Retrieve the DPI of the monitor now hosting this window.
+                uint dpi = GetDpiForWindow(hwnd);
+
+                if (dpi == 0)
+                    dpi = 96;
+
+                double dpiScale = dpi / 96.0;
+
+                // Convert the configured DIP offset into physical pixels.
+                double offsetPixels =
+                    SettingsConfig.Current.VisualizerOffset * dpiScale;
+
+                // Center horizontally, then apply the configured offset.
+                double requestedLeft =
+                    anchorBounds.Left +
+                    (anchorBounds.Width - windowWidth) / 2.0 +
+                    offsetPixels;
+
+                // Keep the complete window inside the selected anchor.
+                double minLeft = anchorBounds.Left;
+                double maxLeft = anchorBounds.Right - windowWidth;
+
+                int finalLeft = maxLeft >= minLeft
+                    ? (int)Math.Round(Math.Clamp(
+                        requestedLeft,
+                        minLeft,
+                        maxLeft))
+                    : anchorBounds.Left;
+
+                // Center vertically within the selected anchor.
+                int finalTop = (int)Math.Round(
+                    anchorBounds.Top +
+                    (anchorBounds.Height - windowHeight) / 2.0);
+
+                // Apply final physical screen coordinates.
+                SetWindowPos(
+                    hwnd,
+                    IntPtr.Zero,
+                    finalLeft,
+                    finalTop,
+                    0,
+                    0,
+                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+                var titleCanvas = FindName("TitleCanvas") as Canvas;
+
+                if (titleCanvas != null)
+                {
+                    titleCanvas.Margin = new Thickness(
+                        0,
+                        0,
+                        Math.Max(
+                            8,
+                            SettingsConfig.Current.VisualizerTitleSpacing),
+                        0);
+                }
+
+                ApplyCurrentTheme();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[DanzFlyout Positioning] Layout failed: {ex.Message}");
+            }
+        }
 
         public void ApplyCurrentTheme()
         {
@@ -548,13 +622,17 @@ namespace DanzFlyout
             ApplySettingsLayout();
             StartAudio();
             ApplySettingsLayout();
+
             RefreshTaskbarMediaControlsVisibility();
             StartAudio();
+
             _lastFrameTime = DateTime.UtcNow;
+
             _renderTimer = new DispatcherTimer(DispatcherPriority.Render)
             {
                 Interval = TimeSpan.FromMilliseconds(16)
             };
+
             _renderTimer.Tick += RenderFrame;
             _renderTimer.Start();
 
@@ -562,100 +640,83 @@ namespace DanzFlyout
             {
                 Interval = TimeSpan.FromMilliseconds(350)
             };
+
             _fullscreenCheckTimer.Tick += CheckFullscreenState;
             _fullscreenCheckTimer.Start();
 
             // Keep Spotify/media integration enabled while suppressing only
             // the Windows 10 native black media/volume flyout.
-            // IMPORTANT: this runs on its own background thread. It sends window messages to
-            // explorer.exe, and if explorer is busy switching audio devices, doing that on the UI
-            // thread froze the whole visualizer.
-           _flyoutSuppressThread = new Thread(() =>
-{
-    bool lastAppliedState = false;
-
-    while (!_stopping)
-    {
-        try
-        {
-            bool shouldHide = SettingsConfig.Current.HideWindowsMediaFlyout;
-
-            if (shouldHide)
+            // IMPORTANT: This runs on its own background thread.
+            _flyoutSuppressThread = new Thread(() =>
             {
-                HideWindowsNativeMediaFlyout();
-                lastAppliedState = true;
-            }
-            else if (lastAppliedState)
+                bool lastAppliedState = false;
+
+                while (!_stopping)
+                {
+                    try
+                    {
+                        bool shouldHide = SettingsConfig.Current.HideWindowsMediaFlyout;
+
+                        if (shouldHide)
+                        {
+                            HideWindowsNativeMediaFlyout();
+                            lastAppliedState = true;
+                        }
+                        else if (lastAppliedState)
+                        {
+                            RestoreWindowsNativeMediaFlyout();
+                            lastAppliedState = false;
+                        }
+                    }
+                    catch { }
+
+                    Thread.Sleep(250);
+                }
+
+                if (lastAppliedState)
+                {
+                    RestoreWindowsNativeMediaFlyout();
+                }
+            })
             {
-                RestoreWindowsNativeMediaFlyout();
-                lastAppliedState = false;
-            }
-        }
-        catch { }
-
-        Thread.Sleep(250);
-    }
-
-    if (lastAppliedState)
-    {
-        RestoreWindowsNativeMediaFlyout();
-    }
-})
-{
-    IsBackground = true,
-    Name = "DanzFlyout.FlyoutSuppress"
-};
-_flyoutSuppressThread.Start();
+                IsBackground = true,
+                Name = "DanzFlyout.FlyoutSuppress"
+            };
+            _flyoutSuppressThread.Start();
 
             // Audio watchdog (background thread, never touches the UI thread).
             _lastAudioDataTicks = Environment.TickCount64;
             _uiHeartbeatTicks = Environment.TickCount64;
+
             _audioWatchdogThread = new Thread(AudioWatchdogLoop)
             {
                 IsBackground = true,
                 Name = "DanzFlyout.AudioWatchdog"
             };
+
             _audioWatchdogThread.Start();
         }
 
         // Clicking the taskbar (e.g. the volume icon to change output device) raises the taskbar above
         // our topmost window, hiding the visualizer behind it. Detect that and put it back on top.
-        private bool IsTaskbarAboveUs(IntPtr hwnd)
-        {
-            IntPtr w = GetWindow(hwnd, GW_HWNDPREV);
-
-            for (int i = 0; i < 400 && w != IntPtr.Zero; i++)
-            {
-                string cls = GetWindowClassName(w);
-                if (cls.StartsWith("Shell_TrayWnd", StringComparison.Ordinal) ||
-                    cls.StartsWith("Shell_SecondaryTrayWnd", StringComparison.Ordinal))
-                    return true;
-
-                w = GetWindow(w, GW_HWNDPREV);
-            }
-
-            return false;
-        }
-
+ 
         private void KeepAboveTaskbar()
         {
             try
             {
-                if (!_isVisible || _isFullscreenBlocked) return;
+                if (!_isVisible || _isFullscreenBlocked)
+                    return;
 
                 IntPtr hwnd = new WindowInteropHelper(this).Handle;
-                if (hwnd == IntPtr.Zero) return;
-                if (!IsTaskbarAboveUs(hwnd)) return;
 
-                SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+                if (hwnd == IntPtr.Zero)
+                    return;
 
-                long now = Environment.TickCount64;
-                if (now - _lastZLog > 5000)
-                {
-                    _lastZLog = now;
-                    AudioDebug("Z-order: the taskbar was above the visualizer, put it back on top.");
-                }
+                SetWindowPos(
+                    hwnd,
+                    HWND_TOPMOST,
+                    0, 0, 0, 0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             }
             catch { }
         }
@@ -700,8 +761,14 @@ _flyoutSuppressThread.Start();
                     if (coversScreen)
                     {
                         string className = GetWindowClassName(fg);
-                        if (className.Contains("Progman") || className.Contains("WorkerW") || className.Contains("Shell_TrayWnd"))
-                            return false;
+
+                    if (className.Contains("Progman") ||
+                        className.Contains("WorkerW") ||
+                        className.Contains("Shell_TrayWnd") ||
+                        className.Contains("CoreWindow"))
+                    {
+                        return false;
+                    }
 
                         return true;
                     }
@@ -737,10 +804,10 @@ _flyoutSuppressThread.Start();
         }
 
         // Windows 11 Modern Flyout class names
-private static readonly string[] Win11FlyoutClasses = new[]
-{
-    "XamlExplorerHostIslandWindow", // Win 11 modern media pill host
-};
+        private static readonly string[] Win11FlyoutClasses = new[]
+        {
+            "XamlExplorerHostIslandWindow", // Win 11 modern media pill host
+        };
 
 private void HideWindowsNativeMediaFlyout()
 {
@@ -761,37 +828,37 @@ private void HideWindowsNativeMediaFlyout()
     catch { }
 }
 
-private void RestoreWindowsNativeMediaFlyout()
-{
-    try
-    {
-        IntPtr hWndHost = IntPtr.Zero;
-        while ((hWndHost = FindWindowEx(IntPtr.Zero, hWndHost, "NativeHWNDHost", "")) != IntPtr.Zero)
+        private void RestoreWindowsNativeMediaFlyout()
         {
-            IntPtr hWndDUI = FindWindowEx(hWndHost, IntPtr.Zero, "DirectUIHWND", "");
-            if (hWndDUI == IntPtr.Zero) continue;
-
-            // Remove WS_DISABLED
-            unchecked
+            try
             {
-                int duiStyle = GetWindowLong(hWndDUI, -16);
-                SetWindowLongPtr(hWndDUI, -16, duiStyle & ~unchecked((int)0x80000000));
+                IntPtr hWndHost = IntPtr.Zero;
+                while ((hWndHost = FindWindowEx(IntPtr.Zero, hWndHost, "NativeHWNDHost", "")) != IntPtr.Zero)
+                {
+                    IntPtr hWndDUI = FindWindowEx(hWndHost, IntPtr.Zero, "DirectUIHWND", "");
+                    if (hWndDUI == IntPtr.Zero) continue;
 
-                int hostStyle = GetWindowLong(hWndHost, -16);
-                SetWindowLongPtr(hWndHost, -16, hostStyle & ~unchecked((int)0x80000000));
+                    // Remove WS_DISABLED
+                    unchecked
+                    {
+                        int duiStyle = GetWindowLong(hWndDUI, -16);
+                        SetWindowLongPtr(hWndDUI, -16, duiStyle & ~unchecked((int)0x80000000));
+
+                        int hostStyle = GetWindowLong(hWndHost, -16);
+                        SetWindowLongPtr(hWndHost, -16, hostStyle & ~unchecked((int)0x80000000));
+                    }
+
+                    // Restore visibility and tell Windows to redraw without zero-sizing
+                    ShowWindowAsync(hWndDUI, 4); // SW_SHOWNOACTIVATE
+                    ShowWindowAsync(hWndHost, 4);
+
+                    SetWindowPos(hWndHost, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040); // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW
+                    SetWindowPos(hWndDUI, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040);
+                    return;
+                }
             }
-
-            // Restore visibility and tell Windows to redraw without zero-sizing
-            ShowWindowAsync(hWndDUI, 4); // SW_SHOWNOACTIVATE
-            ShowWindowAsync(hWndHost, 4);
-
-            SetWindowPos(hWndHost, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040); // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW
-            SetWindowPos(hWndDUI, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040);
-            return;
+            catch { }
         }
-    }
-    catch { }
-}
         private static Color MakeTitleColor(Color source)
         {
             AccentExtractor.RgbToHsv(source.R, source.G, source.B, out float h, out float sat, out float value);
@@ -1047,12 +1114,21 @@ private void StopTitleColorWave()
             ApplySettingsLayout();
 
             var hwnd = new WindowInteropHelper(this).Handle;
-            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+
+            SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 
             var anim = new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(250))
             {
-                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = new QuadraticEase
+                {
+                    EasingMode = EasingMode.EaseOut
+                }
             };
+
             BeginAnimation(OpacityProperty, anim);
         }
 
@@ -1108,6 +1184,7 @@ private void StopTitleColorWave()
             }
             catch { }
         }
+
 
         private void StartAudio()
         {

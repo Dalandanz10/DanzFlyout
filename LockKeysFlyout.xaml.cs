@@ -1,4 +1,5 @@
 using System;
+using System.Windows.Media.Effects;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -89,11 +90,11 @@ namespace DanzFlyout
 
                 double w = (ActualWidth > 0) ? ActualWidth : Width;
                 double h = (ActualHeight > 0) ? ActualHeight : Height;
-                if (double.IsNaN(w) || w <= 0) w = 324;
-                if (double.IsNaN(h) || h <= 0) h = 118;
+                if (double.IsNaN(w) || w <= 0) w = 190;
+                if (double.IsNaN(h) || h <= 0) h = 100;
 
-                // Window has a 28px transparent margin for the shadow; subtract it so the card sits 24px from the edge
-                const double margin = 24.0 - 28.0;
+                // Window has an 18px transparent margin; position the card 24px from the screen edge.
+                const double margin = 24.0 - 18.0;
 
                 switch (SettingsConfig.Current.LockKeysPlacement)
                 {
@@ -134,7 +135,7 @@ namespace DanzFlyout
             catch
             {
                 var workArea = SystemParameters.WorkArea;
-                Left = workArea.Left + (workArea.Width - (ActualWidth > 0 ? ActualWidth : 218)) / 2.0;
+                Left = workArea.Left + (workArea.Width - (ActualWidth > 0 ? ActualWidth : 190)) / 2.0;
                 Top = workArea.Top + 24;
             }
         }
@@ -151,10 +152,6 @@ namespace DanzFlyout
                 if (text != null)
                     text.Text = keyName;
 
-                var state = FindName("LockState") as TextBlock;
-                if (state != null)
-                    state.Text = isOn ? "On" : "Off";
-
                 AnimateToggle(isOn);
                 _isCurrentlyOn = isOn;
 
@@ -169,54 +166,71 @@ namespace DanzFlyout
             ShowStatus("Caps Lock", true, force);
         }
 
-         
+        
         private void AnimateToggle(bool isOn)
         {
-            var track = FindName("ToggleTrack") as Border;
-            var thumb = FindName("ToggleThumb") as Border;
-            var thumbTranslate = FindName("ThumbTranslate") as TranslateTransform;
-
-            if (track == null || thumb == null || thumbTranslate == null)
+            var indicator = FindName("LockIndicator") as Border;
+            if (indicator == null)
                 return;
 
-            // Stop previous animations so old colors cannot linger.
-            track.Background?.BeginAnimation(SolidColorBrush.ColorProperty, null);
-            track.BorderBrush?.BeginAnimation(SolidColorBrush.ColorProperty, null);
-            thumb.Background?.BeginAnimation(SolidColorBrush.ColorProperty, null);
-            thumb.BorderBrush?.BeginAnimation(SolidColorBrush.ColorProperty, null);
-
-            // Keep the original slide animation.
-            var slideAnim = new DoubleAnimation(
-                isOn ? 24.0 : 0.0,
-                TimeSpan.FromMilliseconds(220))
+            // Get the capsule's brush, creating a mutable one if necessary.
+            if (indicator.Background is not SolidColorBrush brush)
             {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                brush = new SolidColorBrush(Color.FromRgb(102, 115, 134));
+                indicator.Background = brush;
+            }
+
+            // Smooth gray-to-white transition.
+            var easing = new CubicEase
+            {
+                EasingMode = EasingMode.EaseOut
             };
 
-            thumbTranslate.BeginAnimation(TranslateTransform.XProperty, slideAnim);
+            brush.BeginAnimation(
+                SolidColorBrush.ColorProperty,
+                new ColorAnimation(
+                    isOn ? Colors.White : Color.FromRgb(102, 115, 134),
+                    TimeSpan.FromMilliseconds(250))
+                {
+                    EasingFunction = easing
+                });
 
-            // ON = frosted silver; OFF = subtle transparent glass.
-            // ON = bright frosted silver; OFF = dark translucent glass.
-            var trackFill = new SolidColorBrush(
-                isOn ? Color.FromArgb(190, 215, 217, 223)
-                    : Color.FromArgb(35, 255, 255, 255));
+            // Animate the soft white glow.
+            if (indicator.Effect is not DropShadowEffect glow)
+            {
+                glow = new DropShadowEffect
+                {
+                    Color = Colors.White,
+                    BlurRadius = 8,
+                    ShadowDepth = 0,
+                    Opacity = 0
+                };
 
-            var trackBorder = new SolidColorBrush(
-                isOn ? Color.FromArgb(235, 255, 255, 255)
-                    : Color.FromArgb(65, 255, 255, 255));
+                indicator.Effect = glow;
+            }
+            else if (glow.IsFrozen)
+            {
+                glow = glow.Clone();
+                indicator.Effect = glow;
+            }
 
-            var thumbFill = new SolidColorBrush(
-                isOn ? Color.FromArgb(255, 255, 255, 255)
-                    : Color.FromArgb(110, 255, 255, 255));
+            glow.BeginAnimation(
+                DropShadowEffect.OpacityProperty,
+                new DoubleAnimation(
+                    isOn ? 0.65 : 0.0,
+                    TimeSpan.FromMilliseconds(280))
+                {
+                    EasingFunction = easing
+                });
 
-            var thumbBorder = new SolidColorBrush(
-                isOn ? Color.FromArgb(255, 255, 255, 255)
-                    : Color.FromArgb(150, 255, 255, 255));
-
-            track.Background = trackFill;
-            track.BorderBrush = trackBorder;
-            thumb.Background = thumbFill;
-            thumb.BorderBrush = thumbBorder;
+            glow.BeginAnimation(
+                DropShadowEffect.BlurRadiusProperty,
+                new DoubleAnimation(
+                    isOn ? 9.0 : 8.0,
+                    TimeSpan.FromMilliseconds(280))
+                {
+                    EasingFunction = easing
+                });
         }
 
 

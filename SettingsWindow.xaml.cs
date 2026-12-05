@@ -37,12 +37,6 @@ namespace DanzFlyout
             try
             {
                 if (ToggleVisPill != null) UpdateToggleVisual(ToggleVisPill, SettingsConfig.Current.EnableTaskbarVisualizer);
-                if (ToggleTaskbarMediaControlsPill != null)
-                {
-                    UpdateToggleVisual(
-                        ToggleTaskbarMediaControlsPill,
-                        SettingsConfig.Current.ShowTaskbarMediaControls);
-                }
 
                 if (CmbVisStyle != null)
                 {
@@ -486,17 +480,17 @@ namespace DanzFlyout
         }
 
         private void ToggleNativeMediaFlyout_Click(object sender, RoutedEventArgs e)
-{
-    SettingsConfig.Current.HideWindowsMediaFlyout =
-        !SettingsConfig.Current.HideWindowsMediaFlyout;
+        {
+            SettingsConfig.Current.HideWindowsMediaFlyout =
+                !SettingsConfig.Current.HideWindowsMediaFlyout;
 
-    if (ToggleNativeMediaPill != null)
-        UpdateToggleVisual(
-            ToggleNativeMediaPill,
-            SettingsConfig.Current.HideWindowsMediaFlyout);
+            if (ToggleNativeMediaPill != null)
+                UpdateToggleVisual(
+                    ToggleNativeMediaPill,
+                    SettingsConfig.Current.HideWindowsMediaFlyout);
 
-    SettingsConfig.Save();
-}
+            SettingsConfig.Save();
+        }
 
 private void ToggleMediaFlyout_Click(object sender, RoutedEventArgs e)
 {
@@ -533,14 +527,22 @@ private void ToggleMediaFlyout_Click(object sender, RoutedEventArgs e)
     RefreshDashboard();
 }
         private void UpdateToggleVisual(Border badge, bool isEnabled)
-        {
-            badge.Background = isEnabled ? new SolidColorBrush(Color.FromArgb(48, 94, 234, 212)) : new SolidColorBrush(Color.FromArgb(25, 255, 255, 255));
-            badge.BorderBrush = isEnabled ? new SolidColorBrush(Color.FromArgb(180, 94, 234, 212)) : new SolidColorBrush(Color.FromArgb(50, 255, 255, 255));
-            if (badge.Child is FrameworkElement thumb)
-            {
-                thumb.HorizontalAlignment = isEnabled ? System.Windows.HorizontalAlignment.Right : System.Windows.HorizontalAlignment.Left;
-            }
-        }
+{
+    badge.Background = isEnabled
+        ? new SolidColorBrush(Color.FromArgb(55, 124, 140, 255))
+        : new SolidColorBrush(Color.FromArgb(24, 255, 255, 255));
+
+    badge.BorderBrush = isEnabled
+        ? new SolidColorBrush(Color.FromArgb(190, 124, 140, 255))
+        : new SolidColorBrush(Color.FromArgb(50, 255, 255, 255));
+
+    if (badge.Child is FrameworkElement thumb)
+    {
+        thumb.HorizontalAlignment = isEnabled
+    ? System.Windows.HorizontalAlignment.Right
+    : System.Windows.HorizontalAlignment.Left;
+    }
+}
 
         private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {

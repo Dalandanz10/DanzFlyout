@@ -16,6 +16,7 @@ namespace DanzFlyout
         public static SettingsConfig Current { get; set; } = new SettingsConfig();
 
         public bool EnableTaskbarVisualizer { get; set; } = true;
+        public bool EmbedVisualizerInTaskbar { get; set; } = false;
         public bool ShowTaskbarMediaControls { get; set; } = true;
         public string VisualizerStyle { get; set; } = "CenterBars";
         public string VisualizerMode { get; set; } = "FluentWave";
@@ -41,6 +42,7 @@ namespace DanzFlyout
         public int LockKeysPlacement { get; set; } = 4;
 
         public bool EnableVolumeFlyout { get; set; } = true;
+        public bool HideWindowsVolumeFlyout { get; set; } = false;
         public bool EnableLockKeysFlyout { get; set; } = true;
         public bool AdaptiveTitleColor { get; set; } = true;
         public bool HideWindowsMediaFlyout { get; set; } = true;

@@ -226,6 +226,7 @@ namespace DanzFlyout
                 }));
         }
 
+        
         private async Task SyncSessionAsync()
         {
             if (_isClosing || _sessionManager == null)
@@ -239,32 +240,26 @@ namespace DanzFlyout
             {
                 var manager = _sessionManager;
 
-                // These Windows media calls are kept off the WPF UI thread.
                 var sessions = await Task.Run(() => manager.GetSessions());
+
                 GlobalSystemMediaTransportControlsSession? bestSession = null;
+                GlobalSystemMediaTransportControlsSession? fallbackSession = null;
 
                 foreach (var session in sessions)
                 {
                     if (_isClosing)
                         return;
 
-                    string appId =
-                        session.SourceAppUserModelId.ToLowerInvariant();
-
-                    bool isMusicApp =
-                        appId.Contains("spotify") ||
-                        appId.Contains("applemusic") ||
-                        appId.Contains("tidal") ||
-                        appId.Contains("deezer");
-
-                    if (!isMusicApp)
+                    // Only approved music sessions are considered.
+                    if (!await IsApprovedMusicSessionAsync(session))
                         continue;
+
+                    fallbackSession ??= session;
 
                     var playbackInfo =
                         await Task.Run(() => session.GetPlaybackInfo());
 
-                    if (playbackInfo != null &&
-                        playbackInfo.PlaybackStatus ==
+                    if (playbackInfo?.PlaybackStatus ==
                         GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
                     {
                         bestSession = session;
@@ -272,9 +267,8 @@ namespace DanzFlyout
                     }
                 }
 
-                var selectedSession =
-                    bestSession ??
-                    await Task.Run(() => manager.GetCurrentSession());
+                // Never fall back to an unrestricted Windows media session.
+                var selectedSession = bestSession ?? fallbackSession;
 
                 if (_isClosing)
                     return;
@@ -287,6 +281,7 @@ namespace DanzFlyout
                         {
                             _currentSession.MediaPropertiesChanged -=
                                 OnMediaPropertiesChanged;
+
                             _currentSession.PlaybackInfoChanged -=
                                 OnPlaybackInfoChanged;
                         }
@@ -301,6 +296,7 @@ namespace DanzFlyout
                     {
                         _currentSession.MediaPropertiesChanged +=
                             OnMediaPropertiesChanged;
+
                         _currentSession.PlaybackInfoChanged +=
                             OnPlaybackInfoChanged;
                     }
@@ -309,10 +305,16 @@ namespace DanzFlyout
                 if (_currentSession != null)
                 {
                     var session = _currentSession;
-                    await RefreshMediaInfoAsync(session, showFlyout: true);
+
+                    await RefreshMediaInfoAsync(
+                        session,
+                        showFlyout: true);
                 }
                 else
                 {
+                    // No approved music session remains.
+                    Interlocked.Increment(ref _mediaRefreshVersion);
+
                     App.VisualizerInstance?.UpdateMedia(
                         string.Empty,
                         null,
@@ -321,8 +323,8 @@ namespace DanzFlyout
             }
             catch
             {
-                // Media sessions can disappear while Windows is changing apps.
-                // Do not let a transient SMTC failure take down the UI thread.
+                // Media sessions can disappear while Windows changes applications.
+                // Keep transient SMTC errors from affecting the application.
             }
             finally
             {
@@ -388,6 +390,101 @@ namespace DanzFlyout
                 }));
         }
 
+        private static bool IsDedicatedMusicApp(string appId)
+        {
+            return appId.Contains("spotify") ||
+                appId.Contains("applemusic") ||
+                appId.Contains("tidal") ||
+                appId.Contains("deezer") ||
+                appId.Contains("musicbee") ||
+                appId.Contains("foobar2000") ||
+                appId.Contains("foobar") ||
+                appId.Contains("aimp") ||
+                appId.Contains("winamp") ||
+                appId.Contains("musicplayer");
+        }
+
+        private static bool IsSupportedBrowser(string appId)
+        {
+            return appId.Contains("chrome") ||
+                appId.Contains("msedge") ||
+                appId.Contains("brave") ||
+                appId.Contains("firefox");
+        }
+
+        private static bool IsRejectedMediaTitle(string title)
+        {
+            string value = title.ToLowerInvariant();
+
+            return value.Contains("instagram reel") ||
+                value.Contains("facebook reel") ||
+                value.Contains("facebook stories") ||
+                value.Contains("instagram stories") ||
+                value.Contains("youtube shorts") ||
+                value.Contains("shorts") ||
+                value.Contains("reels") ||
+                value.Contains("netflix");
+        }
+
+        private async Task<bool> IsApprovedMusicSessionAsync(
+            GlobalSystemMediaTransportControlsSession session)
+        {
+            try
+            {
+                string appId =
+                    session.SourceAppUserModelId.ToLowerInvariant();
+
+                // Explicitly reject video streaming applications.
+                if (appId.Contains("netflix"))
+                    return false;
+
+                // Dedicated music players are trusted.
+                if (IsDedicatedMusicApp(appId))
+                    return true;
+
+                // Only supported browsers are considered for web music.
+                if (!IsSupportedBrowser(appId))
+                    return false;
+
+                var props = await session.TryGetMediaPropertiesAsync();
+
+                if (props == null)
+                    return false;
+
+                string title = props.Title?.Trim() ?? "";
+                string artist = props.Artist?.Trim() ?? "";
+
+                // Browser sessions must provide meaningful track metadata.
+                if (string.IsNullOrWhiteSpace(title) ||
+                    string.IsNullOrWhiteSpace(artist))
+                    return false;
+
+                if (IsRejectedMediaTitle(title))
+                    return false;
+
+                // Reject clips with negligible known durations.
+                var timeline = await Task.Run(
+                    () => session.GetTimelineProperties());
+
+                if (timeline != null)
+                {
+                    TimeSpan duration =
+                        timeline.EndTime - timeline.StartTime;
+
+                    if (duration > TimeSpan.Zero &&
+                        duration < TimeSpan.FromSeconds(30))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
         private void SyncVisualizerVisibility(bool isPlaying)
         {
             if (_currentSession == null)
@@ -460,7 +557,10 @@ namespace DanzFlyout
                 }
 
                 var controls = info.Controls;
-
+                App.VisualizerInstance?.SetTaskbarMediaControlsState(
+                    isPlaying,
+                    controls?.IsPreviousEnabled ?? false,
+                    controls?.IsNextEnabled ?? false);
                 if (btnPrev != null && controls != null)
                 {
                     btnPrev.IsEnabled = controls.IsPreviousEnabled;
@@ -478,6 +578,7 @@ namespace DanzFlyout
             }
         }
 
+        
         private async Task RefreshMediaInfoAsync(
             GlobalSystemMediaTransportControlsSession session,
             bool showFlyout = false)
@@ -487,8 +588,63 @@ namespace DanzFlyout
 
             try
             {
-                var props =
-                    await session.TryGetMediaPropertiesAsync();
+                // Revalidate the session every time its media information changes.
+                if (!await IsApprovedMusicSessionAsync(session))
+                {
+                    if (!ReferenceEquals(session, _currentSession))
+                        return;
+
+                    // Detach events from the rejected session.
+                    try
+                    {
+                        session.MediaPropertiesChanged -= OnMediaPropertiesChanged;
+                        session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
+                    }
+                    catch
+                    {
+                    }
+
+                    _currentSession = null;
+                    _lastTrackId = string.Empty;
+
+                    // Clear the media flyout content.
+                    var titleBlock = FindName("TrackTitle") as TextBlock;
+                    var artistBlock = FindName("TrackArtist") as TextBlock;
+                    var albumCover = FindName("AlbumCover") as Image;
+
+                    if (titleBlock != null)
+                    {
+                        titleBlock.BeginAnimation(Canvas.LeftProperty, null);
+                        titleBlock.Text = string.Empty;
+                    }
+
+                    if (artistBlock != null)
+                    {
+                        artistBlock.BeginAnimation(Canvas.LeftProperty, null);
+                        artistBlock.Text = string.Empty;
+                    }
+
+                    if (albumCover != null)
+                        albumCover.Source = null;
+
+                    ResetGlassColor();
+
+                    _hideTimer?.Stop();
+                    AnimateOut();
+
+                    // Stop the visualizer from displaying rejected media.
+                    App.VisualizerInstance?.UpdateMedia(
+                        string.Empty,
+                        null,
+                        false);
+
+                    // Search for another approved music session.
+                    QueueSessionSync();
+
+                    return;
+                }
+
+                var props = await session.TryGetMediaPropertiesAsync();
 
                 if (_isClosing || !ReferenceEquals(session, _currentSession))
                     return;
@@ -496,19 +652,16 @@ namespace DanzFlyout
                 if (props == null)
                     return;
 
-                var info =
-                    await Task.Run(() => session.GetPlaybackInfo());
+                var info = await Task.Run(() => session.GetPlaybackInfo());
 
                 bool isPlaying =
                     info != null &&
                     info.PlaybackStatus ==
                     GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
 
-                string newTrackId =
-                    $"{props.Title}_{props.Artist}";
+                string newTrackId = $"{props.Title}_{props.Artist}";
 
-                bool isNewSong =
-                    newTrackId != _lastTrackId;
+                bool isNewSong = newTrackId != _lastTrackId;
 
                 _lastTrackId = newTrackId;
 
@@ -540,9 +693,6 @@ namespace DanzFlyout
                 if (_isClosing || !ReferenceEquals(session, _currentSession))
                     return;
 
-                // We are already on the WPF dispatcher here because this method
-                // is entered from QueueSessionSync/BeginInvoke. No synchronous
-                // Dispatcher.Invoke is necessary.
                 if (_isCardVisible && isNewSong)
                 {
                     ExecuteMeltingTransition(() =>
@@ -573,9 +723,10 @@ namespace DanzFlyout
             catch
             {
                 // Media metadata/thumbnail calls can fail when a media app
-                // closes or changes sessions. Ignore that transient failure.
+                // closes or changes sessions. Ignore transient failures.
             }
         }
+
 
         
     private void ApplyTrackContent(string title, string artist, BitmapImage? img, bool isPlaying)

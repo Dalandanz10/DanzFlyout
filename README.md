@@ -14,11 +14,19 @@ A lightweight, modern Windows desktop utility and taskbar audio visualizer built
 - **Audio Processing** — Processes audio on background threads and reconnects to the audio endpoint when needed.
 - **Settings** — Configure supported flyouts and taskbar visualizer options from the app's settings window.
 
+## Taskbar Compatibility
+
+For the best visualizer experience, we recommend using a transparent or translucent Windows taskbar.
+
+On some Windows configurations, the Start menu may temporarily appear above the visualizer when using the default opaque taskbar. A taskbar transparency tool such as [TranslucentTB](https://github.com/TranslucentTB) can help avoid this behavior.
+
+Third-party taskbar customization software is optional and is not required to run DanzFlyout.
+
 ## Installation
 
-Download the latest installer from the [GitHub Releases](https://github.com/Dalandanz10/DanzFlyout/releases) page.
+Download the latest installer from the [GitHub Releases](https://github.com/Dalandanz10/DanzFlyout/releases/latest) page.
 
-1. Download `DanzFlyout_Setup_1.0.5.exe` from the latest release.
+1. Download the latest installer from the Releases page.
 2. Run the setup wizard.
 3. DanzFlyout runs in the system tray. Right-click its tray icon to access Settings and other options.
 
@@ -27,7 +35,7 @@ Download the latest installer from the [GitHub Releases](https://github.com/Dala
 ### Prerequisites
 
 - Windows 10 (build 19041 or later) or Windows 11
-- .NET 8 SDK
+- .NET 10 SDK
 - Visual Studio 2022 or Visual Studio Code with the C# Dev Kit (optional)
 
 ### Build Instructions
@@ -54,7 +62,7 @@ Then compile `DanzFlyoutInstaller.iss` with Inno Setup 6.
 
 ## Tech Stack
 
-- **UI:** WPF on .NET 8
+- **UI:** WPF on .NET 10
 - **Audio capture:** NAudio WASAPI loopback
 - **Native integration:** Win32 APIs via P/Invoke
 - **Installer:** Inno Setup
