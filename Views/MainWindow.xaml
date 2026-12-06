@@ -1,9 +1,10 @@
-﻿<Window x:Class="DanzFlyout.MainWindow"
+
+<Window x:Class="DanzFlyout.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="DanzFlyout"
-        Height="100"
-        Width="330"
+        Height="126"
+        Width="270"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -41,49 +42,51 @@
             <TranslateTransform x:Name="CardTranslate" Y="12"/>
         </Grid.RenderTransform>
 
-        
         <!-- Main Card -->
         <Border x:Name="CardBorder"
-                CornerRadius="18"
+                CornerRadius="17"
                 ClipToBounds="True"
-                BorderThickness="1">
+                BorderThickness="1"
+                SnapsToDevicePixels="True">
 
-            <!-- Glass border -->
+            <!-- Directional glass reflection -->
             <Border.BorderBrush>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#38FFFFFF" Offset="0"/>
-                    <GradientStop Color="#12FFFFFF" Offset="0.5"/>
-                    <GradientStop Color="#24FFFFFF" Offset="1"/>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1" MappingMode="RelativeToBoundingBox">
+                    <GradientStop Color="#70FFFFFF" Offset="0"/>
+                    <GradientStop Color="#3CFFFFFF" Offset="0.18"/>
+                    <GradientStop Color="#1AFFFFFF" Offset="0.42"/>
+                    <GradientStop Color="#06FFFFFF" Offset="0.72"/>
+                    <GradientStop Color="#00FFFFFF" Offset="1"/>
                 </LinearGradientBrush>
             </Border.BorderBrush>
 
-            <!-- Lighter, translucent glass background -->
+            <!-- Smoked dark glass base -->
             <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                    <GradientStop Color="#A51B202A" Offset="0"/>
-                    <GradientStop Color="#95101116" Offset="0.5"/>
-                    <GradientStop Color="#A5101116" Offset="1"/>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#B51D2633" Offset="0"/>
+                    <GradientStop Color="#A5121822" Offset="0.55"/>
+                    <GradientStop Color="#B510141C" Offset="1"/>
                 </LinearGradientBrush>
             </Border.Background>
 
             <Grid>
 
-                <!-- Very subtle adaptive glow -->
+                <!-- Adaptive album-art color layer -->
                 <Border x:Name="AccentOverlayBorder"
-                        CornerRadius="18"
+                        CornerRadius="17"
                         Opacity="0"
                         Background="#257C8CFF"/>
 
-                <!-- Subtle frosted-glass highlight -->
-                <Border CornerRadius="18"
+                <!-- Subtle inner reflection -->
+                <Border CornerRadius="17"
                         IsHitTestVisible="False"
                         BorderThickness="1"
-                        BorderBrush="#12FFFFFF">
-
+                        BorderBrush="Transparent">
                     <Border.Background>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                             <GradientStop Color="#18FFFFFF" Offset="0"/>
-                            <GradientStop Color="#06FFFFFF" Offset="0.45"/>
+                            <GradientStop Color="#0AFFFFFF" Offset="0.24"/>
+                            <GradientStop Color="#00FFFFFF" Offset="0.58"/>
                             <GradientStop Color="#00000000" Offset="1"/>
                         </LinearGradientBrush>
                     </Border.Background>
@@ -91,7 +94,7 @@
 
                 <!-- Content -->
                 <Grid x:Name="MeltContainer"
-                      Margin="10,9,10,9">
+                      Margin="16,10,16,10">
 
                     <Grid.RenderTransform>
                         <TransformGroup>
@@ -110,25 +113,18 @@
                     </Grid.Effect>
 
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="56"/>
+                        <ColumnDefinition Width="68"/>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
                     <!-- ALBUM ART -->
                     <Border Grid.Column="0"
-                            Width="56"
-                            Height="56"
-                            CornerRadius="11"
+                            Width="68"
+                            Height="68"
+                            CornerRadius="14"
                             ClipToBounds="True"
                             Background="#18FFFFFF"
                             VerticalAlignment="Center">
-
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="12"
-                                              ShadowDepth="0"
-                                              Opacity="0.35"/>
-                        </Border.Effect>
 
                         <Image x:Name="AlbumCover"
                                Stretch="UniformToFill"
@@ -144,27 +140,28 @@
 
                     <!-- TRACK INFO -->
                     <Grid Grid.Column="1"
-                          Margin="11,0,9,0"
-                          VerticalAlignment="Center">
+                            Margin="12,8,0,0"
+                            VerticalAlignment="Top">
 
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="24"/>
+                            <RowDefinition Height="19"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <!-- TITLE -->
                         <Canvas x:Name="TitleCanvas"
                                 Grid.Row="0"
-                                Height="22"
+                                Height="24"
+                                Margin="0"
                                 ClipToBounds="True">
-
                             <TextBlock x:Name="TrackTitle"
-                                       Text="No media playing"
-                                       FontSize="13.5"
-                                       FontWeight="SemiBold"
-                                       FontFamily="Segoe UI Variable Display, Segoe UI"
-                                       Foreground="#FFFFFF"
-                                       TextTrimming="CharacterEllipsis">
+                                        Text="No media playing"
+                                        TextAlignment="Left"
+                                        FontSize="14.5"
+                                        FontWeight="SemiBold"
+                                        FontFamily="Segoe UI Variable Display, Segoe UI"
+                                        Foreground="#FFFFFF"
+                                        TextWrapping="NoWrap">
                                 <TextBlock.RenderTransform>
                                     <TranslateTransform x:Name="TitleTrackTranslate"
                                                         X="0"
@@ -179,69 +176,65 @@
                                 Height="18"
                                 Margin="0,1,0,0"
                                 ClipToBounds="True">
-
                             <TextBlock x:Name="TrackArtist"
-                                       Text=""
-                                       FontSize="11"
-                                       FontWeight="Normal"
-                                       FontFamily="Segoe UI Variable Text, Segoe UI"
-                                       Foreground="#9FA4B2">
-                                <TextBlock.RenderTransform>
-                                    <TranslateTransform x:Name="ArtistTranslate"
-                                                        X="0"
-                                                        Y="0"/>
-                                </TextBlock.RenderTransform>
-                            </TextBlock>
+                                        Text=""
+                                        TextAlignment="Left"
+                                        FontSize="11"
+                                        FontWeight="Normal"
+                                        FontFamily="Segoe UI Variable Text, Segoe UI"
+                                        Foreground="#AAB4C3"
+                                        TextWrapping="NoWrap">
+                                    <TextBlock.RenderTransform>
+                                        <TranslateTransform x:Name="ArtistTranslate"
+                                                            X="0"
+                                                            Y="0"/>
+                                    </TextBlock.RenderTransform>
+                                </TextBlock>
                         </Canvas>
 
                     </Grid>
 
-                    <!-- CONTROLS -->
-                    <StackPanel Grid.Column="2"
+                    <!-- PLAYBACK CONTROLS: COMPACT BOTTOM CENTER -->
+                    <StackPanel Grid.Column="1"
                                 Orientation="Horizontal"
-                                VerticalAlignment="Center">
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Bottom"
+                                Margin="12,0,0,2">
 
                         <!-- PREVIOUS -->
                         <Button x:Name="BtnPrev"
                                 Style="{StaticResource MediaControlButton}"
                                 Click="BtnPrev_Click"
-                                Width="28"
-                                Height="30"
-                                Background="Transparent"
-                                BorderThickness="0"
+                                Width="24"
+                                Height="26"
                                 Cursor="Hand">
-
                             <Path Data="M 11,3 L 4,8 L 11,13 Z M 3,3 L 1,3 L 1,13 L 3,13 Z"
-                                  Fill="#C8CBD3"
-                                  Stretch="Uniform"
-                                  Width="10"
-                                  Height="10"/>
+                                Fill="#D0D7E2"
+                                Stretch="Uniform"
+                                Width="9"
+                                Height="9"/>
                         </Button>
 
                         <!-- PLAY / PAUSE -->
                         <Button x:Name="BtnPlayPause"
                                 Style="{StaticResource MediaControlButton}"
                                 Click="BtnPlayPause_Click"
-                                Width="32"
-                                Height="32"
-                                Margin="1,0"
-                                Background="Transparent"
-                                BorderThickness="0"
+                                Width="30"
+                                Height="30"
+                                Margin="2,0"
                                 Cursor="Hand">
-
-                            <Border Width="28"
-                                    Height="28"
-                                    CornerRadius="14"
-                                    Background="#247C8CFF">
-
+                            <Border Width="26"
+                                    Height="26"
+                                    CornerRadius="13"
+                                    Background="#287C8CFF">
                                 <Path x:Name="PlayPauseIcon"
-                                      Data="M 3,3 L 6,3 L 6,15 L 3,15 Z M 10,3 L 13,3 L 13,15 L 10,15 Z"
-                                      Fill="#FFFFFF"
-                                      Stretch="Uniform"
-                                      Width="11"
-                                      Height="11"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Center"/>
+                                    Data="M 3,3 L 6,3 L 6,15 L 3,15 Z M 10,3 L 13,3 L 13,15 L 10,15 Z"
+                                    Fill="#FFFFFF"
+                                    Stretch="Uniform"
+                                    Width="10"
+                                    Height="10"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"/>
                             </Border>
                         </Button>
 
@@ -249,36 +242,21 @@
                         <Button x:Name="BtnNext"
                                 Style="{StaticResource MediaControlButton}"
                                 Click="BtnNext_Click"
-                                Width="28"
-                                Height="30"
-                                Background="Transparent"
-                                BorderThickness="0"
+                                Width="24"
+                                Height="26"
                                 Cursor="Hand">
-
                             <Path Data="M 1,3 L 8,8 L 1,13 Z M 9,3 L 11,3 L 11,13 L 9,13 Z"
-                                  Fill="#C8CBD3"
-                                  Stretch="Uniform"
-                                  Width="10"
-                                  Height="10"/>
+                                Fill="#D0D7E2"
+                                Stretch="Uniform"
+                                Width="9"
+                                Height="9"/>
                         </Button>
 
                     </StackPanel>
 
                 </Grid>
 
-                <!-- Tiny bottom accent -->
-                <Border Height="2"
-                        VerticalAlignment="Bottom"
-                        HorizontalAlignment="Stretch"
-                        Margin="18,0"
-                        CornerRadius="1"
-                        Background="#407C8CFF"
-                        Opacity="0.7"/>
-
             </Grid>
-
         </Border>
-
     </Grid>
-
 </Window>

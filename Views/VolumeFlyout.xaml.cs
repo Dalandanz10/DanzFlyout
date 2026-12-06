@@ -267,7 +267,7 @@ namespace DanzFlyout
         private void UpdateUI(int percent, bool isMuted)
         {
             if (TxtVolume != null)
-                TxtVolume.Text = isMuted ? "Mute" : $"{percent}%";
+                TxtVolume.Text = isMuted ? "Mute" : $"{percent}";
 
             if (TxtVolIcon != null)
             {

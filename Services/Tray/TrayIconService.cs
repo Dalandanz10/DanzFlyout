@@ -158,43 +158,54 @@ namespace DanzFlyout
             }
         }
 
+
         public static void OpenSettings()
-{
-    System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-    {
-        try
         {
-            if (_settingsWindow == null || !_settingsWindow.IsLoaded)
-            {
-                _settingsWindow = new SettingsWindow();
+            var app = System.Windows.Application.Current;
 
-                _settingsWindow.Closed += (s, e) =>
+            if (app == null)
+                return;
+
+            app.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try
                 {
-                    _settingsWindow = null;
-                };
 
-                _settingsWindow.Show();
-            }
-            else
-            {
-                if (_settingsWindow.Visibility != Visibility.Visible)
-                    _settingsWindow.Show();
+                    if (_settingsWindow == null)
+                    {
+                        _settingsWindow = new SettingsWindow();
 
-                if (_settingsWindow.WindowState == WindowState.Minimized)
-                    _settingsWindow.WindowState = WindowState.Normal;
-            }
+                        _settingsWindow.Closed += (s, e) =>
+                        {
 
-            _settingsWindow.Activate();
-            _settingsWindow.Topmost = true;
-            _settingsWindow.Topmost = false;
-            _settingsWindow.Focus();
+                            _settingsWindow = null;
+                        };
+                    }
+
+                    if (_settingsWindow.WindowState == WindowState.Minimized)
+                        _settingsWindow.WindowState = WindowState.Normal;
+
+                    if (!_settingsWindow.IsVisible)
+                    {
+                        _settingsWindow.Show();
+                    }
+
+                    _settingsWindow.Activate();
+                    _settingsWindow.Focus();
+
+                }
+                catch (Exception ex)
+                {
+
+                    System.Windows.MessageBox.Show(
+                        ex.ToString(),
+                        "DanzFlyout - Settings Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                }
+            }));
         }
-        catch
-        {
-            // Prevent tray interaction errors from taking down the UI.
-        }
-    }));
-}
+
 
         public static void Shutdown()
         {

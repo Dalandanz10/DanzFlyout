@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="DanzFlyout Settings"
-        Icon="Assets/DanzFlyout.ico"
+        Icon="/Assets/DanzFlyout.ico"
         Height="730" Width="1000"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
@@ -585,7 +585,7 @@
                         </StackPanel>
                     </Grid>
 
-                    
+
                     <!-- BODY VIEWS -->
                     <!-- DASHBOARD -->
                     <ScrollViewer x:Name="ViewDashboard" Grid.Row="1" Visibility="Visible" VerticalScrollBarVisibility="Auto">
@@ -858,55 +858,227 @@
                                     </StackPanel>
                                 </Grid>
                             </Border>
+
                             <TextBlock Text="COLORS" Style="{StaticResource SectionLabel}"/>
+
+                            <!-- Album-colored Track Title -->
                             <Border Style="{StaticResource Card}">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock Text="Album-colored Track Title" Style="{StaticResource RowTitle}"/>
-                                        <TextBlock Text="Tint the taskbar track title with the album art's main color." Style="{StaticResource RowDesc}"/>
+
+                                    <StackPanel Grid.Column="0"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,16,0">
+                                        <TextBlock Text="Album-colored Track Title"
+                                                Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Tint the taskbar track title with the album art's main color."
+                                                Style="{StaticResource RowDesc}"/>
                                     </StackPanel>
-                                    <Button Grid.Column="1" Click="ToggleTitleColor_Click" Style="{StaticResource HeaderBtn}">
-                                        <Border x:Name="ToggleTitlePill" CornerRadius="11" Width="42" Height="22" Background="#18FFFFFF" BorderBrush="#32FFFFFF" BorderThickness="1">
-                                            <Border CornerRadius="7" Width="14" Height="14" Background="#FFFFFF" HorizontalAlignment="Left" Margin="3,0"/>
+
+                                    <Button Grid.Column="1"
+                                            Click="ToggleTitleColor_Click"
+                                            Style="{StaticResource HeaderBtn}">
+                                        <Border x:Name="ToggleTitlePill"
+                                                CornerRadius="11"
+                                                Width="42"
+                                                Height="22"
+                                                Background="#18FFFFFF"
+                                                BorderBrush="#32FFFFFF"
+                                                BorderThickness="1">
+                                            <Border CornerRadius="7"
+                                                    Width="14"
+                                                    Height="14"
+                                                    Background="#FFFFFF"
+                                                    HorizontalAlignment="Left"
+                                                    Margin="3,0"/>
                                         </Border>
                                     </Button>
                                 </Grid>
                             </Border>
+
+                            <!-- Adaptive Album Colors -->
+                            <Border Style="{StaticResource Card}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,16,0">
+                                        <TextBlock Text="Adaptive Album Colors"
+                                                Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Automatically color the visualizer using the current album artwork."
+                                                Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+
+                                    <Button Grid.Column="1"
+                                            Click="ToggleAdaptive_Click"
+                                            Style="{StaticResource HeaderBtn}">
+                                        <Border x:Name="ToggleAdaptivePill"
+                                                CornerRadius="11"
+                                                Width="42"
+                                                Height="22"
+                                                Background="#18FFFFFF"
+                                                BorderBrush="#32FFFFFF"
+                                                BorderThickness="1">
+                                            <Border CornerRadius="7"
+                                                    Width="14"
+                                                    Height="14"
+                                                    Background="#FFFFFF"
+                                                    HorizontalAlignment="Left"
+                                                    Margin="3,0"/>
+                                        </Border>
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <!-- Color Presets -->
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Visualizer Color Theme" Style="{StaticResource RowTitle}"/>
-                                    <TextBlock Text="Pick a preset, follow the album art, or run a live 2-color shift." Style="{StaticResource RowDesc}" Margin="0,2,0,10"/>
-                                    <WrapPanel Margin="0,0,0,10">
-                                        <Button Content="Adaptive (Album)" Tag="Adaptive" Click="ThemeBtn_Click" Padding="12,6" Margin="0,0,8,6" Background="#28FFFFFF" Foreground="#FFFFFF" BorderThickness="0" FontWeight="SemiBold"/>
-                                        <Button Content="Dynamic Shift" Tag="Dynamic" Click="ThemeBtn_Click" Padding="12,6" Margin="0,0,8,6" Background="#353B82F6" Foreground="#93C5FD" BorderThickness="0" FontWeight="SemiBold"/>
-                                        <Button Content="Teal" Tag="Teal" Click="ThemeBtn_Click" Padding="12,6" Margin="0,0,8,6" Background="#255EEAD4" Foreground="#5EEAD4" BorderThickness="0"/>
-                                        <Button Content="Magenta" Tag="Magenta" Click="ThemeBtn_Click" Padding="12,6" Margin="0,0,8,6" Background="#25F43F5E" Foreground="#F43F5E" BorderThickness="0"/>
-                                        <Button Content="Neon Blue" Tag="Neon Blue" Click="ThemeBtn_Click" Padding="12,6" Margin="0,0,8,6" Background="#253B82F6" Foreground="#3B82F6" BorderThickness="0"/>
-                                        <Button Content="Amber" Tag="Amber" Click="ThemeBtn_Click" Padding="12,6" Margin="0,0,8,6" Background="#25F59E0B" Foreground="#F59E0B" BorderThickness="0"/>
+                                    <TextBlock Text="Color Presets"
+                                            Style="{StaticResource RowTitle}"/>
+
+                                    <TextBlock Text="Choose a predefined solid visualizer color."
+                                            Style="{StaticResource RowDesc}"
+                                            Margin="0,2,0,12"/>
+
+                                    <WrapPanel>
+                                        <Button Content="White"
+                                                Tag="White"
+                                                Click="ThemeBtn_Click"
+                                                Padding="16,7"
+                                                Margin="0,0,8,6"
+                                                Background="#25FFFFFF"
+                                                Foreground="#FFFFFF"
+                                                BorderThickness="0"/>
+
+                                        <Button Content="Teal"
+                                                Tag="Teal"
+                                                Click="ThemeBtn_Click"
+                                                Padding="16,7"
+                                                Margin="0,0,8,6"
+                                                Background="#255EEAD4"
+                                                Foreground="#5EEAD4"
+                                                BorderThickness="0"/>
+
+                                        <Button Content="Magenta"
+                                                Tag="Magenta"
+                                                Click="ThemeBtn_Click"
+                                                Padding="16,7"
+                                                Margin="0,0,8,6"
+                                                Background="#25F43F5E"
+                                                Foreground="#F43F5E"
+                                                BorderThickness="0"/>
+
+                                        <Button Content="Neon Blue"
+                                                Tag="Neon Blue"
+                                                Click="ThemeBtn_Click"
+                                                Padding="16,7"
+                                                Margin="0,0,8,6"
+                                                Background="#253B82F6"
+                                                Foreground="#3B82F6"
+                                                BorderThickness="0"/>
+
+                                        <Button Content="Amber"
+                                                Tag="Amber"
+                                                Click="ThemeBtn_Click"
+                                                Padding="16,7"
+                                                Margin="0,0,8,6"
+                                                Background="#25F59E0B"
+                                                Foreground="#F59E0B"
+                                                BorderThickness="0"/>
                                     </WrapPanel>
+                                </StackPanel>
+                            </Border>
 
-                                    <Border Background="#15000000" CornerRadius="9" Padding="12,10" Margin="0,0,0,10">
-                                        <StackPanel>
-                                            <TextBlock Text="Dynamic 2-Color Range" FontWeight="SemiBold" FontSize="12" Foreground="#FFFFFF" Margin="0,0,0,8"/>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="Color 1" Foreground="#AAB1C2" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                                <TextBox x:Name="TxtDynColorA" Width="86" Text="#3B82F6" Margin="0,0,16,0"/>
-                                                <TextBlock Text="Color 2" Foreground="#AAB1C2" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                                <TextBox x:Name="TxtDynColorB" Width="86" Text="#EF4444" Margin="0,0,16,0"/>
-                                                <Button Content="Apply" Click="ApplyDynamic_Click" Padding="14,5" Background="#253B82F6" Foreground="#93C5FD" BorderThickness="0" FontWeight="SemiBold"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Border>
+                            <!-- Custom Color -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Custom Color"
+                                            Style="{StaticResource RowTitle}"/>
 
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="Single custom hex" Foreground="#AAB1C2" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <TextBox x:Name="TxtCustomHex" Width="96" Text="#7C8CFF"/>
-                                        <Button Content="Apply" Click="ApplyHex_Click" Padding="14,5" Margin="8,0,0,0" Background="#257C8CFF" Foreground="#B4BEFF" BorderThickness="0" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Set a single solid HEX color for the visualizer."
+                                            Style="{StaticResource RowDesc}"
+                                            Margin="0,2,0,12"/>
+
+                                    <StackPanel Orientation="Horizontal"
+                                                VerticalAlignment="Center">
+                                        <TextBox x:Name="TxtCustomHex"
+                                                Width="120"
+                                                Text="#7C8CFF"
+                                                VerticalContentAlignment="Center"/>
+
+                                        <Button Content="Apply"
+                                                Click="ApplyHex_Click"
+                                                Padding="18,6"
+                                                Margin="10,0,0,0"
+                                                Background="#257C8CFF"
+                                                Foreground="#B4BEFF"
+                                                BorderThickness="0"
+                                                FontWeight="SemiBold"/>
                                     </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Dynamic 2-Color Range -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Dynamic 2-Color Range"
+                                            Style="{StaticResource RowTitle}"/>
+
+                                    <TextBlock Text="Blend and animate between two custom colors across the visualizer."
+                                            Style="{StaticResource RowDesc}"
+                                            Margin="0,2,0,12"/>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBlock Grid.Column="0"
+                                                Text="Color 1"
+                                                Foreground="#AAB1C2"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,10,0"/>
+
+                                        <TextBox Grid.Column="1"
+                                                x:Name="TxtDynColorA"
+                                                Text="#3B82F6"
+                                                MinWidth="90"
+                                                Margin="0,0,16,0"
+                                                VerticalContentAlignment="Center"/>
+
+                                        <TextBlock Grid.Column="2"
+                                                Text="Color 2"
+                                                Foreground="#AAB1C2"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,10,0"/>
+
+                                        <TextBox Grid.Column="3"
+                                                x:Name="TxtDynColorB"
+                                                Text="#EF4444"
+                                                MinWidth="90"
+                                                Margin="0,0,16,0"
+                                                VerticalContentAlignment="Center"/>
+
+                                        <Button Grid.Column="4"
+                                                Content="Apply"
+                                                Click="ApplyDynamic_Click"
+                                                Padding="18,6"
+                                                Background="#253B82F6"
+                                                Foreground="#93C5FD"
+                                                BorderThickness="0"
+                                                FontWeight="SemiBold"/>
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -969,7 +1141,7 @@
                                     </StackPanel>
                                 </Grid>
                             </Border>
-                            
+
                             <Border Style="{StaticResource Card}">
                                 <Grid>
                                     <Grid.ColumnDefinitions>

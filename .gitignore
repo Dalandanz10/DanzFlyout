@@ -497,3 +497,6 @@ Publish_*/
 *.exe
 
 *.rar
+
+/DanzFlyout-Distribution/Installer/
+/DanzFlyout-Distribution/Publish/

@@ -37,12 +37,6 @@ namespace DanzFlyout
             try
             {
                 if (ToggleVisPill != null) UpdateToggleVisual(ToggleVisPill, SettingsConfig.Current.EnableTaskbarVisualizer);
-                if (ToggleTaskbarMediaControlsPill != null)
-                {
-                    UpdateToggleVisual(
-                        ToggleTaskbarMediaControlsPill,
-                        SettingsConfig.Current.ShowTaskbarMediaControls);
-                }
 
                 if (CmbVisStyle != null)
                 {
@@ -123,6 +117,13 @@ namespace DanzFlyout
                 if (ToggleLockPill != null) UpdateToggleVisual(ToggleLockPill, SettingsConfig.Current.EnableLockKeysFlyout);
                 if (ToggleTitlePill != null) UpdateToggleVisual(ToggleTitlePill, SettingsConfig.Current.AdaptiveTitleColor);
 
+                if (ToggleAdaptivePill != null)
+                {
+                    UpdateToggleVisual(
+                        ToggleAdaptivePill,
+                        SettingsConfig.Current.VisualizerTheme == "Adaptive");
+                }
+
                 RefreshDashboard();
             }
             finally
@@ -197,7 +198,7 @@ namespace DanzFlyout
             App.VisualizerInstance?.CheckEnabledState();
             RefreshDashboard();
         }
-        
+
         private void ToggleTaskbarMediaControls_Click(object sender, RoutedEventArgs e)
         {
             SettingsConfig.Current.ShowTaskbarMediaControls =
@@ -297,11 +298,18 @@ namespace DanzFlyout
             }));
         }
 
+
         private void ThemeBtn_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.Tag is string themeName)
             {
                 SettingsConfig.Current.VisualizerTheme = themeName;
+
+                if (ToggleAdaptivePill != null)
+                {
+                    UpdateToggleVisual(ToggleAdaptivePill, false);
+                }
+
                 SettingsConfig.Save();
 
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
@@ -311,11 +319,35 @@ namespace DanzFlyout
             }
         }
 
+        private void ToggleAdaptive_Click(object sender, RoutedEventArgs e)
+        {
+            bool enableAdaptive =
+                SettingsConfig.Current.VisualizerTheme != "Adaptive";
+
+            SettingsConfig.Current.VisualizerTheme =
+                enableAdaptive ? "Adaptive" : "Custom";
+
+            if (ToggleAdaptivePill != null)
+            {
+                UpdateToggleVisual(ToggleAdaptivePill, enableAdaptive);
+            }
+
+            SettingsConfig.Save();
+
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                App.VisualizerInstance?.ApplyCurrentTheme();
+            }));
+        }
+
+
         private void ApplyDynamic_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                if (TxtDynColorA == null || TxtDynColorB == null) return;
+                if (TxtDynColorA == null || TxtDynColorB == null)
+                    return;
+
                 string hexA = TxtDynColorA.Text.Trim();
                 string hexB = TxtDynColorB.Text.Trim();
 
@@ -325,6 +357,12 @@ namespace DanzFlyout
                 SettingsConfig.Current.DynamicColorA = hexA;
                 SettingsConfig.Current.DynamicColorB = hexB;
                 SettingsConfig.Current.VisualizerTheme = "Dynamic";
+
+                if (ToggleAdaptivePill != null)
+                {
+                    UpdateToggleVisual(ToggleAdaptivePill, false);
+                }
+
                 SettingsConfig.Save();
 
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
@@ -334,19 +372,31 @@ namespace DanzFlyout
             }
             catch
             {
-                System.Windows.MessageBox.Show("Please enter valid Hex colors for both Color 1 and Color 2.");
+                System.Windows.MessageBox.Show(
+                    "Please enter valid Hex colors for both Color 1 and Color 2.");
             }
         }
+
 
         private void ApplyHex_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                if (TxtCustomHex == null) return;
+                if (TxtCustomHex == null)
+                    return;
+
                 string hex = TxtCustomHex.Text.Trim();
+
                 ColorConverter.ConvertFromString(hex);
+
                 SettingsConfig.Current.CustomHexColor = hex;
                 SettingsConfig.Current.VisualizerTheme = "Custom";
+
+                if (ToggleAdaptivePill != null)
+                {
+                    UpdateToggleVisual(ToggleAdaptivePill, false);
+                }
+
                 SettingsConfig.Save();
 
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
@@ -356,7 +406,8 @@ namespace DanzFlyout
             }
             catch
             {
-                System.Windows.MessageBox.Show("Please enter a valid Hex color (e.g. #5EEAD4).");
+                System.Windows.MessageBox.Show(
+                    "Please enter a valid Hex color (e.g. #5EEAD4).");
             }
         }
 
@@ -443,14 +494,21 @@ namespace DanzFlyout
 
         private void ToggleTitleColor_Click(object sender, RoutedEventArgs e)
         {
-            SettingsConfig.Current.AdaptiveTitleColor = !SettingsConfig.Current.AdaptiveTitleColor;
-            if (ToggleTitlePill != null) UpdateToggleVisual(ToggleTitlePill, SettingsConfig.Current.AdaptiveTitleColor);
+            SettingsConfig.Current.AdaptiveTitleColor =
+                !SettingsConfig.Current.AdaptiveTitleColor;
+
+            if (ToggleTitlePill != null)
+            {
+                UpdateToggleVisual(
+                    ToggleTitlePill,
+                    SettingsConfig.Current.AdaptiveTitleColor);
+            }
+
             SettingsConfig.Save();
 
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
-            {
-                App.VisualizerInstance?.ApplyCurrentTheme();
-            }));
+            // Only refresh the track title.
+            // Never reapply or modify the visualizer theme here.
+            App.VisualizerInstance?.RefreshTitleStyle();
         }
 
         // ---- Dashboard ----
@@ -486,17 +544,17 @@ namespace DanzFlyout
         }
 
         private void ToggleNativeMediaFlyout_Click(object sender, RoutedEventArgs e)
-{
-    SettingsConfig.Current.HideWindowsMediaFlyout =
-        !SettingsConfig.Current.HideWindowsMediaFlyout;
+        {
+            SettingsConfig.Current.HideWindowsMediaFlyout =
+                !SettingsConfig.Current.HideWindowsMediaFlyout;
 
-    if (ToggleNativeMediaPill != null)
-        UpdateToggleVisual(
-            ToggleNativeMediaPill,
-            SettingsConfig.Current.HideWindowsMediaFlyout);
+            if (ToggleNativeMediaPill != null)
+                UpdateToggleVisual(
+                    ToggleNativeMediaPill,
+                    SettingsConfig.Current.HideWindowsMediaFlyout);
 
-    SettingsConfig.Save();
-}
+            SettingsConfig.Save();
+        }
 
 private void ToggleMediaFlyout_Click(object sender, RoutedEventArgs e)
 {
@@ -533,14 +591,22 @@ private void ToggleMediaFlyout_Click(object sender, RoutedEventArgs e)
     RefreshDashboard();
 }
         private void UpdateToggleVisual(Border badge, bool isEnabled)
-        {
-            badge.Background = isEnabled ? new SolidColorBrush(Color.FromArgb(48, 94, 234, 212)) : new SolidColorBrush(Color.FromArgb(25, 255, 255, 255));
-            badge.BorderBrush = isEnabled ? new SolidColorBrush(Color.FromArgb(180, 94, 234, 212)) : new SolidColorBrush(Color.FromArgb(50, 255, 255, 255));
-            if (badge.Child is FrameworkElement thumb)
-            {
-                thumb.HorizontalAlignment = isEnabled ? System.Windows.HorizontalAlignment.Right : System.Windows.HorizontalAlignment.Left;
-            }
-        }
+{
+    badge.Background = isEnabled
+        ? new SolidColorBrush(Color.FromArgb(55, 124, 140, 255))
+        : new SolidColorBrush(Color.FromArgb(24, 255, 255, 255));
+
+    badge.BorderBrush = isEnabled
+        ? new SolidColorBrush(Color.FromArgb(190, 124, 140, 255))
+        : new SolidColorBrush(Color.FromArgb(50, 255, 255, 255));
+
+    if (badge.Child is FrameworkElement thumb)
+    {
+        thumb.HorizontalAlignment = isEnabled
+    ? System.Windows.HorizontalAlignment.Right
+    : System.Windows.HorizontalAlignment.Left;
+    }
+}
 
         private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
