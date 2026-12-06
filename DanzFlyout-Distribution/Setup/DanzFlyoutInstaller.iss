@@ -3,7 +3,7 @@
 ; Built with Inno Setup 6
 
 #define MyAppName "DanzFlyout"
-#define MyAppVersion "1.0.5"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "DanzFlyout"
 #define MyAppExeName "DanzFlyout.exe"
 
@@ -17,7 +17,7 @@ DefaultDirName={localappdata}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 
-OutputDir=.
+OutputDir=..\Installer
 OutputBaseFilename=DanzFlyout_Setup_{#MyAppVersion}
 
 Compression=lzma2/ultra64
@@ -31,11 +31,11 @@ CloseApplications=yes
 CloseApplicationsFilter=*.exe
 
 UninstallDisplayIcon={app}\{#MyAppExeName}
-SetupIconFile=Assets\DanzFlyout.ico
+SetupIconFile=..\..\Assets\DanzFlyout.ico
 
 [Files]
 ; Application publish output
-Source: "Publish_{#MyAppVersion}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\Publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
