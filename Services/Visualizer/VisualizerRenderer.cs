@@ -1,4 +1,4 @@
-
+using System.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Windows;
@@ -372,12 +372,20 @@ namespace DanzFlyout
             bool isDynamic,
             bool isPeakCapsMode)
         {
-            if (isDynamic)
+            // Dynamic animation must only run when the selected theme is Dynamic.
+            // This prevents stale animation state from overriding Custom and preset colors.
+            bool useDynamicColors = isDynamic &&
+                string.Equals(
+                    SettingsConfig.Current.VisualizerTheme,
+                    "Dynamic",
+                    StringComparison.Ordinal);
+
+            if (useDynamicColors)
                 _colorPhase += 0.035;
 
             if (isFluidWave)
             {
-                RenderFluidWave(dt, sensitivity, isDynamic, fft);
+                RenderFluidWave(dt, sensitivity, useDynamicColors, fft);
                 return;
             }
 
@@ -459,7 +467,7 @@ namespace DanzFlyout
                     }
                 }
 
-                if (isDynamic && currentOpacity > 0.0)
+                if (useDynamicColors && currentOpacity > 0.0)
                 {
                     double t = (
                         Math.Sin(_colorPhase + (i * 0.14)) + 1.0) / 2.0;

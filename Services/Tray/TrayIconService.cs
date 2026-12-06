@@ -158,7 +158,7 @@ namespace DanzFlyout
             }
         }
 
-        
+
         public static void OpenSettings()
         {
             var app = System.Windows.Application.Current;
@@ -170,20 +170,13 @@ namespace DanzFlyout
             {
                 try
                 {
-                    System.Diagnostics.Debug.WriteLine(
-                        "[DanzFlyout Tray] OpenSettings requested.");
 
                     if (_settingsWindow == null)
                     {
-                        System.Diagnostics.Debug.WriteLine(
-                            "[DanzFlyout Tray] Creating SettingsWindow.");
-
                         _settingsWindow = new SettingsWindow();
 
                         _settingsWindow.Closed += (s, e) =>
                         {
-                            System.Diagnostics.Debug.WriteLine(
-                                "[DanzFlyout Tray] SettingsWindow closed.");
 
                             _settingsWindow = null;
                         };
@@ -194,22 +187,15 @@ namespace DanzFlyout
 
                     if (!_settingsWindow.IsVisible)
                     {
-                        System.Diagnostics.Debug.WriteLine(
-                            "[DanzFlyout Tray] Showing SettingsWindow.");
-
                         _settingsWindow.Show();
                     }
 
                     _settingsWindow.Activate();
                     _settingsWindow.Focus();
 
-                    System.Diagnostics.Debug.WriteLine(
-                        $"[DanzFlyout Tray] SettingsWindow visible: {_settingsWindow.IsVisible}");
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine(
-                        $"[DanzFlyout Tray] SettingsWindow ERROR: {ex}");
 
                     System.Windows.MessageBox.Show(
                         ex.ToString(),

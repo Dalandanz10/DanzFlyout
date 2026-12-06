@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -226,7 +226,7 @@ namespace DanzFlyout
                 }));
         }
 
-        
+
         private async Task SyncSessionAsync()
         {
             if (_isClosing || _sessionManager == null)
@@ -504,7 +504,7 @@ namespace DanzFlyout
                 albumCover?.Source as BitmapSource,
                 isPlaying);
         }
-        
+
         public async Task TaskbarSkipPreviousAsync()
         {
             var session = _currentSession;
@@ -578,7 +578,7 @@ namespace DanzFlyout
             }
         }
 
-        
+
         private async Task RefreshMediaInfoAsync(
             GlobalSystemMediaTransportControlsSession session,
             bool showFlyout = false)
@@ -728,7 +728,7 @@ namespace DanzFlyout
         }
 
 
-        
+
     private void ApplyTrackContent(string title, string artist, BitmapImage? img, bool isPlaying)
     {
             var titleBlock = FindName("TrackTitle") as TextBlock;
@@ -890,32 +890,73 @@ namespace DanzFlyout
             artistTranslate.BeginAnimation(TranslateTransform.XProperty, artistSlideOut);
         }
 
+
         private void SetupMarquee(TextBlock textBlock, Canvas parentCanvas)
         {
+            // Stop any previous marquee animation.
             textBlock.BeginAnimation(Canvas.LeftProperty, null);
             Canvas.SetLeft(textBlock, 0);
 
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
-            {
-                double textWidth = textBlock.ActualWidth;
-                double canvasWidth = parentCanvas.ActualWidth;
-
-                if (textWidth > canvasWidth && canvasWidth > 0)
+            Dispatcher.BeginInvoke(
+                DispatcherPriority.Loaded,
+                new Action(() =>
                 {
-                    double diff = textWidth - canvasWidth;
-                    var anim = new DoubleAnimation
+                    parentCanvas.UpdateLayout();
+
+                    double canvasWidth = parentCanvas.ActualWidth;
+
+                    if (canvasWidth <= 0)
+                        return;
+
+                    // Measure the complete text without the Canvas width constraint.
+                    textBlock.Measure(new Size(
+                        double.PositiveInfinity,
+                        double.PositiveInfinity));
+
+                    double textWidth = textBlock.DesiredSize.Width;
+
+                    if (textWidth <= 0)
+                        return;
+
+                    if (textWidth > canvasWidth)
                     {
-                        From = 0,
-                        To = -diff - 12,
-                        Duration = TimeSpan.FromSeconds(Math.Max(3.0, diff / 25)),
-                        BeginTime = TimeSpan.FromSeconds(1.2),
-                        AutoReverse = true,
-                        RepeatBehavior = RepeatBehavior.Forever
-                    };
-                    textBlock.BeginAnimation(Canvas.LeftProperty, anim);
-                }
-            }));
+                        double scrollDistance = textWidth - canvasWidth + 12;
+
+                        var animation = new DoubleAnimation
+                        {
+                            From = 0,
+                            To = -scrollDistance,
+
+                            // Approximately 20 pixels per second.
+                            Duration = TimeSpan.FromSeconds(
+                                Math.Max(2.0, scrollDistance / 20.0)),
+
+                            // Short pause before scrolling starts.
+                            BeginTime = TimeSpan.FromMilliseconds(200),
+
+                            AutoReverse = true,
+                            RepeatBehavior = RepeatBehavior.Forever,
+
+                            EasingFunction = new CubicEase
+                            {
+                                EasingMode = EasingMode.EaseInOut
+                            }
+                        };
+
+                        textBlock.BeginAnimation(
+                            Canvas.LeftProperty,
+                            animation);
+                    }
+                    else
+                    {
+                        // Center short text instead of leaving it left-aligned.
+                        Canvas.SetLeft(
+                            textBlock,
+                            Math.Max(0, (canvasWidth - textWidth) / 2.0));
+                    }
+                }));
         }
+
 
         private void ApplyAdaptiveGlass(BitmapSource bitmap)
         {
@@ -929,15 +970,32 @@ namespace DanzFlyout
                 StartPoint = new System.Windows.Point(0, 0),
                 EndPoint = new System.Windows.Point(1, 1)
             };
-            brush.GradientStops.Add(new GradientStop(Color.FromArgb(85, accent.R, accent.G, accent.B), 0.0));
-            brush.GradientStops.Add(new GradientStop(Color.FromArgb(25, (byte)(accent.R / 2), (byte)(accent.G / 2), (byte)(accent.B / 2)), 1.0));
+
+            brush.GradientStops.Add(
+                new GradientStop(
+                    Color.FromArgb(85, accent.R, accent.G, accent.B), 0.0));
+
+            brush.GradientStops.Add(
+                new GradientStop(
+                    Color.FromArgb(
+                        25,
+                        (byte)(accent.R / 2),
+                        (byte)(accent.G / 2),
+                        (byte)(accent.B / 2)), 1.0));
 
             overlay.Background = brush;
 
-            var fadeIn = new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(300));
+            var fadeIn = new DoubleAnimation(
+                1.0,
+                TimeSpan.FromMilliseconds(300));
+
             overlay.BeginAnimation(OpacityProperty, fadeIn);
 
-            App.VisualizerInstance?.SetVisualizerColor(accent);
+            // Only Adaptive visualizer mode follows album artwork.
+            if (SettingsConfig.Current.VisualizerTheme == "Adaptive")
+            {
+                App.VisualizerInstance?.SetVisualizerColor(accent);
+            }
         }
 
         private void ResetGlassColor()

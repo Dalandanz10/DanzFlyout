@@ -2,8 +2,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
+using DanzFlyout.Services.Diagnostics;
 using System.Windows.Controls;
 using System.Windows.Forms;
 using System.Windows.Interop;
@@ -23,15 +23,12 @@ namespace DanzFlyout
 
         private volatile bool _stopping = false;
         private Thread? _flyoutSuppressThread;
-        private long _uiHeartbeatTicks = 0;
-        private int _uiPingPending = 0;
-        private long _lastUiWarn = 0;
+        private readonly UiWatchdogService _uiWatchdogService;
 
         // Audio analysis service and render-side snapshot.
         private readonly AudioAnalyzer _audioAnalyzer = new();
         private readonly float[] _fftRenderBuffer = new float[512];
         private readonly AudioCaptureService _audioCaptureService;
-        private Thread? _uiWatchdogThread;
 
         // Visualizer physics and WPF renderer.
         private readonly VisualizerPhysicsEngine _physics = new();
@@ -39,7 +36,6 @@ namespace DanzFlyout
 
         // Visual Effects State
         private double _bassPumpScale = 1.0;
-        private double _currentGlowBlur = 5.0;
         private DateTime _lastFrameTime = DateTime.UtcNow;
         private readonly Stopwatch _fpsStopwatch = Stopwatch.StartNew();
         private const double TargetFrameTimeMs = 1000.0 / 60.0; // Strictly cap at 60 FPS
@@ -74,10 +70,14 @@ namespace DanzFlyout
                 () => _isFullscreenBlocked,
                 AudioDebug);
 
+            _uiWatchdogService = new UiWatchdogService(
+                Dispatcher,
+                AudioDebug);
+
             Loaded += TaskbarVisualizer_Loaded;
             Closed += (s, e) => StopAudio();
         }
-        
+
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
@@ -86,7 +86,7 @@ namespace DanzFlyout
             TaskbarWindowService.ApplyNoActivateToolWindowStyle(hwnd);
 
             RebuildBars();
-            ApplySettingsLayout();       
+            ApplySettingsLayout();
         }
 
         public void RebuildBars()
@@ -96,7 +96,7 @@ namespace DanzFlyout
 
             _renderer.RebuildBars(requestedCount, style);
         }
-  
+
         public void ApplySettingsLayout()
         {
             try
@@ -217,24 +217,15 @@ namespace DanzFlyout
 
         public void ApplyCurrentTheme()
         {
+            // Only the Adaptive visualizer theme may consume album colors.
+            if (SettingsConfig.Current.VisualizerTheme == "Adaptive")
+            {
+                _renderer.SetAdaptivePalette(
+                    _adaptivePalette.Primary,
+                    _adaptivePalette.Secondary);
+            }
+
             _renderer.ApplyCurrentTheme();
-        }
-
-        private static Color EnsureTaskbarVibrancy(Color c)
-        {
-            AccentExtractor.RgbToHsv(c.R, c.G, c.B, out float h, out float s, out float v);
-
-            // Preserve the album's real hue AND saturation.
-            // Never force low-saturation colors to become colorful:
-            // white/gray/black artwork must stay neutral instead of
-            // turning into artificial reds/oranges.
-            //
-            // Only lift brightness when the color is too dark to be
-            // visible against the taskbar.
-            if (v < 0.82f)
-                v = 0.85f;
-
-            return AccentExtractor.HsvToRgb(h, s, v);
         }
 
         private void TaskbarVisualizer_Loaded(object sender, RoutedEventArgs e)
@@ -302,21 +293,13 @@ namespace DanzFlyout
             };
             _flyoutSuppressThread.Start();
 
-            // Audio watchdog (background thread, never touches the UI thread).
-            _uiHeartbeatTicks = Environment.TickCount64;
-
-            _uiWatchdogThread = new Thread(UiResponsivenessWatchdogLoop)
-            {
-                IsBackground = true,
-                Name = "DanzFlyout.UIWatchdog"
-            };
-
-            _uiWatchdogThread.Start();
+            // Monitor UI responsiveness independently.
+            _uiWatchdogService.Start();
         }
 
         // Clicking the taskbar (e.g. the volume icon to change output device) raises the taskbar above
         // our topmost window, hiding the visualizer behind it. Detect that and put it back on top.
- 
+
         private void KeepAboveTaskbar()
         {
             if (!_isVisible || _isFullscreenBlocked)
@@ -327,45 +310,6 @@ namespace DanzFlyout
             TaskbarWindowService.KeepAboveTaskbar(hwnd);
         }
 
-        private void UiResponsivenessWatchdogLoop()
-        {
-            while (!_stopping)
-            {
-                Thread.Sleep(1000);
-
-                try
-                {
-                    long tick = Environment.TickCount64;
-
-                    if (Interlocked.Exchange(ref _uiPingPending, 1) == 0)
-                    {
-                        Dispatcher.BeginInvoke(
-                            DispatcherPriority.Normal,
-                            new Action(() =>
-                            {
-                                Interlocked.Exchange(
-                                    ref _uiHeartbeatTicks,
-                                    Environment.TickCount64);
-
-                                Interlocked.Exchange(ref _uiPingPending, 0);
-                            }));
-                    }
-
-                    long uiAge =
-                        tick - Interlocked.Read(ref _uiHeartbeatTicks);
-
-                    if (uiAge > 3000 && tick - _lastUiWarn > 5000)
-                    {
-                        _lastUiWarn = tick;
-                        AudioDebug(
-                            $"UI thread unresponsive for {uiAge} ms.");
-                    }
-                }
-                catch
-                {
-                }
-            }
-        }
 
         private void CheckFullscreenState(object? sender, EventArgs e)
         {
@@ -399,7 +343,7 @@ namespace DanzFlyout
 
             return FullscreenHelper.IsGameCoveringMonitor(
                 screens[targetIndex]);
-        }    
+        }
 
         private void HideWindowsNativeMediaFlyout()
         {
@@ -409,7 +353,7 @@ namespace DanzFlyout
         private void RestoreWindowsNativeMediaFlyout()
         {
             NativeFlyoutService.Restore();
-        }  
+        }
         private static Color MakeTitleColor(Color source)
         {
             AccentExtractor.RgbToHsv(source.R, source.G, source.B, out float h, out float sat, out float value);
@@ -561,7 +505,7 @@ private void StopTitleColorWave()
         Opacity = 0.88
     };
 }
-        
+
         public void RefreshTaskbarMediaControlsVisibility()
         {
             Dispatcher.Invoke(() =>
@@ -626,11 +570,11 @@ private void StopTitleColorWave()
 
                     _adaptivePalette = AccentExtractor.ExtractPalette(cover);
 
-                    _renderer.SetAdaptivePalette(
-                        _adaptivePalette.Primary,
-                        _adaptivePalette.Secondary);
-
+                    // The title owns its album colors independently.
                     ApplyAlbumTitleGradient();
+
+                    // The visualizer receives the album palette only in Adaptive mode
+
                     if (SettingsConfig.Current.VisualizerTheme == "Adaptive")
                     {
                         ApplyCurrentTheme();
@@ -761,7 +705,7 @@ private void StopTitleColorWave()
                 await mainWindow.TaskbarSkipNextAsync();
         }
 
-    
+
         public void SetTaskbarMediaControlsState(
             bool isPlaying,
             bool canPrev,
@@ -809,7 +753,7 @@ private void StopTitleColorWave()
                     nextButton.Opacity = canNext ? 1.0 : 0.35;
                 }
             }
-     
+
         private void RenderFrame(object? sender, EventArgs e)
         {
             if (!_isVisible || _isFullscreenBlocked)
@@ -886,27 +830,19 @@ private void StopTitleColorWave()
 
             double sensitivity = SettingsConfig.Current.AudioSensitivity;
 
-            // Tactile Subwoofer Kick Drum pop on album art.
+            // Tactile subwoofer kick response on album art.
             double targetScale = 1.0;
-            double targetGlowBlur = 5.0;
 
             if (_physics.KickEnvelope > 0.40f)
             {
                 double punch = (_physics.KickEnvelope - 0.40f) / 0.60f;
-
                 targetScale = 1.0 + (punch * 0.13);
-                targetGlowBlur = 5.0 + (punch * 7.0);
             }
 
             if (targetScale > _bassPumpScale)
                 _bassPumpScale = targetScale;
             else
                 _bassPumpScale = (_bassPumpScale * 0.60) + (1.0 * 0.40);
-
-            if (targetGlowBlur > _currentGlowBlur)
-                _currentGlowBlur = targetGlowBlur;
-            else
-                _currentGlowBlur = (_currentGlowBlur * 0.65) + (5.0 * 0.35);
 
             if (coverScale != null)
             {
@@ -915,8 +851,9 @@ private void StopTitleColorWave()
             }
 
             // Delegate all WPF visualizer rendering to VisualizerRenderer.
-            bool isDynamic =
-                SettingsConfig.Current.VisualizerTheme == "Dynamic";
+            string currentTheme = SettingsConfig.Current.VisualizerTheme;
+
+            bool isDynamic = currentTheme == "Dynamic";
 
             bool isPeakCapsMode =
                 SettingsConfig.Current.VisualizerMode == "PeakCaps";
@@ -932,11 +869,11 @@ private void StopTitleColorWave()
                 isDynamic,
                 isPeakCapsMode);
         }
-        
-             public void SetVisualizerColor(Color color)
-    {
-        _renderer.SetVisualizerColor(color);
-    }
+
+        public void SetVisualizerColor(Color color)
+        {
+            _renderer.SetVisualizerColor(color);
+        }
 
         private void StopAudio()
         {
@@ -947,6 +884,8 @@ private void StopTitleColorWave()
 
             _renderTimer?.Stop();
             _fullscreenCheckTimer?.Stop();
+
+            _uiWatchdogService.Stop();
 
             _audioCaptureService.Stop();
         }
